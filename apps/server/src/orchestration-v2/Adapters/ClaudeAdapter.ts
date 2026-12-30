@@ -283,6 +283,7 @@ import {
   claudeRateLimitEventToUpdate,
   type ClaudeScopedLimitNames,
 } from "../../provider/claudeUsageLimits.ts";
+import { atlasUnifiedWindowsUpdate } from "../../atlas/claudeTokenLimits.ts"; // [Atlas] A3 : limites du jeton
 import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapshot";
 import {
   T3_CODE_BROWSER_TOOL_INSTRUCTIONS,
@@ -322,6 +323,7 @@ import {
   makeSubagentConversationArtifacts,
   subagentThreadTitle,
 } from "@t3tools/provider-core/server/subagentProjection";
+import { atlasClaudeTurnTokens } from "../../atlas/claudeTurnTokens.ts"; // [Atlas] A4
 
 import {
   CLAUDE_DEFAULT_INSTANCE_ID,
@@ -8732,8 +8734,8 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             context.input.modelSelection,
             context.modelCatalog,
           );
-          const tokenUsage =
-            typeof usage === "number"
+          const tokenUsage = {
+            ...(typeof usage === "number"
               ? {
                   usedTokens: usage,
                   ...claudeContextWindowUsage(context.autoCompactWindow, modelWindow),
@@ -8745,7 +8747,14 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                   DateTime.formatIso(now),
                   context.autoCompactWindow,
                   context.streamUsage?.requestedAt,
-                );
+                )),
+            // [Atlas] A4 : jetons cumulés du tour pour la barre du cache
+            ...atlasClaudeTurnTokens(
+              context,
+              context.streamUsage?.messageId,
+              typeof usage === "number" ? undefined : usage,
+            ),
+          };
           if ("inputTokens" in tokenUsage) {
             if (tokenUsage.inputTokens <= 0) return;
             context.compactionTokens = undefined;
@@ -14070,7 +14079,9 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             const names = adapterOptions.scopedLimitNames
               ? yield* Ref.get(adapterOptions.scopedLimitNames)
               : { overageIncluded: undefined };
-            const update = claudeRateLimitEventToUpdate(rateLimitInfo, names);
+            const update =
+              claudeRateLimitEventToUpdate(rateLimitInfo, names) ??
+              atlasUnifiedWindowsUpdate(rateLimitInfo); // [Atlas] A3 : pourcentages dans unifiedWindows
             const now = yield* DateTime.now;
             if (update && adapterOptions.onUsageLimits) {
               yield* adapterOptions.onUsageLimits({

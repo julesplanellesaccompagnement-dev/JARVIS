@@ -79,3 +79,17 @@ it("activates the focused action with Space or Enter", async () => {
   press("Enter");
   await expect(third).resolves.toBe("rename");
 });
+
+// [Atlas] A26
+it("picks the item whose letter is pressed, in the open submenu first", async () => {
+  using _fixture = setup();
+  const first = showContextMenuFallback(items);
+  expect(document.querySelector<HTMLElement>("button[data-letter=R]")?.textContent).toBe("Rename");
+  press("r");
+  await expect(first).resolves.toBe("rename");
+  const second = showContextMenuFallback(items);
+  press("c");
+  expect(label()).toBe("Path");
+  press("b");
+  await expect(second).resolves.toBe("branch");
+});

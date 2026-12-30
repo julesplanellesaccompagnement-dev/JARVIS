@@ -98,6 +98,9 @@ import {
   type PastedSecretSource,
 } from "@t3tools/client-runtime/secret-request";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { spokenPrompt } from "../../atlas/voice/conversation"; // [Atlas] A39
+import { AtlasConversationButton } from "../../atlas/voice/ConversationButton"; // [Atlas] A39
+import { HAS_ORB } from "../../atlas/voice/orb/VoiceOrb"; // [Atlas] A39
 import { isTriggerAtPromptStart, serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
 import {
   canFallbackLocalFileToPath,
@@ -471,6 +474,9 @@ export interface ChatComposerHandle {
     text: string,
     options?: { ensureLeadingBoundary?: boolean; clipboardPaste?: PastedComposerClipboard },
   ) => boolean;
+  insertTextAtCaret: (text: string) => boolean; // [Atlas] A35
+  /** [Atlas] A39 : dicter ici, et envoyer ce qui est dicté. */
+  atlasSpeech: { readonly start: () => Promise<void>; readonly send: () => void };
   pasteTextAtEnd: (
     clipboardData: DataTransfer,
     options: { bypassAutoAttachment: boolean; trusted: boolean },
@@ -481,7 +487,7 @@ export interface ChatComposerHandle {
   ) => boolean;
   replyToResponse: (response: ResponseContextRecord) => boolean;
   openModelPicker: () => void;
-  stepReasoningEffort: (direction: 1 | -1) => void;
+  stepReasoningEffort: (direction: 1 | -1 | { readonly level: number }) => void; // [Atlas] A28
   toggleModelPicker: () => void;
   openControl: (command: KeybindingCommand) => void;
   isModelPickerOpen: () => boolean;
@@ -2502,7 +2508,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     },
     commitDraft: (text, selection) => {
       const snapshot = readComposerSnapshot();
-      applyPromptReplacement(0, snapshot.value.length, text, {
+      // [Atlas] A39 : ce qui est dit pendant une conversation est marqué comme tel
+      const spoken = spokenPrompt(attachmentTargetKey, text);
+      applyPromptReplacement(0, snapshot.value.length, spoken, {
         expectedText: snapshot.value,
         selectionAfterReplace: selection,
         focusEditorAfterReplace: false,
@@ -2589,8 +2597,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     isModelPickerOpen: modelPickerOpen.getState,
     ...(backgroundThread ? { targetRef: composerFormRef } : {}),
   });
+  // [Atlas] A39 : l'orbe remplace cette pastille ; T3 la garde sans carte graphique.
   const dictationLevelFloats =
-    speechInput.state.phase === "recording" || speechInput.state.phase === "transcribing";
+    !HAS_ORB &&
+    (speechInput.state.phase === "recording" || speechInput.state.phase === "transcribing");
   // The stack holds this form and the cards a parent renders above it, so the meter clears them all.
   const [dictationPillHost, setDictationPillHost] = useState<HTMLElement | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- finds the composer stack a parent renders, in the DOM
@@ -2653,6 +2663,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             onStop={() => void speechInput.stop()}
             onCancel={() => speechInput.cancel()}
             onSkipPostProcessing={() => speechInput.skipPostProcessing()}
+          />
+        ) : null}
+        {/* [Atlas] A39 : la conversation à voix haute */}
+        {showMic ? (
+          <AtlasConversationButton
+            thread={activeThread}
+            isDisabled={
+              dictationDisabled || !speechInput.available || speechInput.state.phase !== "idle"
+            }
           />
         ) : null}
       </>
@@ -4048,6 +4067,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     return inserted;
   };
   const insertComposerTextAtEndStable = useStableCallback(insertComposerTextAtEnd);
+  const insertComposerTextAtCaretStable = useStableCallback((text: string) =>
+    insertComposerText(text, "cursor", { ensureLeadingBoundary: true }),
+  );
 
   const insertComposerFolders = async (
     folders: readonly { readonly name: string; readonly path: string | null }[],
@@ -4752,6 +4774,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         countPreparingComposerImages(attachmentTargetKey) > 0 ||
         pendingDraftWork.has(attachmentTargetKey),
       insertTextAtEnd: insertComposerTextAtEndStable,
+      // [Atlas] A35 : un nœud du graphe s'insère là où l'on écrivait.
+      insertTextAtCaret: insertComposerTextAtCaretStable,
+      atlasSpeech: { start: speechInput.start, send: () => submitComposerRef.current() }, // [Atlas] A39
       pasteTextAtEnd: (clipboardData, options) => {
         if (!canInsertComposerText) return false;
         const shortcutArmed = consumePasteAsTextShortcut(pasteAsTextShortcutUntilRef);

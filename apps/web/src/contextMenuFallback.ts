@@ -1,6 +1,7 @@
 import type { ContextMenuItem, ContextMenuSource } from "@t3tools/contracts/ipc";
 import { type M, mSource, msg } from "gt-react";
 
+import { menuLetters } from "./atlas/menus/menuLetters"; // [Atlas] A26
 import { watchBack } from "./components/ui/open-popups";
 import { trackSafePolygon, type SafePolygonSide } from "./lib/safePolygon";
 import { windowControlsOverlayHeight } from "./lib/windowControlsOverlay";
@@ -407,8 +408,15 @@ export function showContextMenuFallback<T extends string>(
           // Tab closes the menu and continues from the element that opened it.
           cleanup(null);
           return;
-        default:
-          return;
+        default: {
+          // [Atlas] A26 : la lettre affichée à droite choisit l'entrée
+          const lettered = buttons.find(
+            (button) => button.dataset.letter === event.key.toUpperCase(),
+          );
+          if (lettered === undefined) return;
+          canDismissFromPointer = true;
+          lettered.click();
+        }
       }
       stopSafePolygonFromLevel(0);
       event.preventDefault();
@@ -500,6 +508,9 @@ export function showContextMenuFallback<T extends string>(
       inner.style.cssText =
         "max-height:calc(100vh - 0.5rem - var(--native-titlebar-height, 0px));min-width:0;max-width:24rem;overflow-x:hidden;overflow-y:auto;padding:0.25rem;";
 
+      // [Atlas] A26 : une lettre par entrée que l'on peut choisir
+      const choices = entries.filter((entry) => entry.header !== true && entry.disabled !== true);
+      const letters = menuLetters(choices.map((entry) => entry.label));
       for (const item of entries) {
         if (item.separatorBefore === true && inner.children.length > 0) {
           const separator = document.createElement("div");
@@ -588,6 +599,19 @@ export function showContextMenuFallback<T extends string>(
             "margin-inline-start:auto;flex-shrink:0;padding-inline-start:1rem;color:var(--contrast-muted-foreground);font-size:0.75rem;";
           detail.textContent = item.detail;
           button.appendChild(detail);
+        }
+
+        // [Atlas] A26 : écrite par le style, pour que le texte de l'entrée reste son seul libellé
+        const letter = letters[choices.indexOf(item)];
+        if (letter) {
+          button.dataset.letter = letter;
+          button.setAttribute("aria-keyshortcuts", letter);
+          const hint = document.createElement("span");
+          hint.className =
+            "ms-auto shrink-0 ps-3 text-muted-foreground text-xs after:content-[attr(data-letter)]";
+          hint.dataset.letter = letter;
+          hint.setAttribute("aria-hidden", "true");
+          button.appendChild(hint);
         }
 
         if (hasChildren) {
