@@ -306,6 +306,7 @@ export const untranslatedCopy = {
     "apps/mobile/src/features/development/**",
     "packages/client-runtime/src/rpc/**",
     "**/atlas/**", // [Atlas] A0 : nos textes restent tels quels (pas de catalogues de traduction à tenir)
+    "**/jarvis/**", // [Jarvis] J0 : pareil pour notre code
   ],
   rules: { "t3code/no-untranslated-copy": "error" as const },
 };
