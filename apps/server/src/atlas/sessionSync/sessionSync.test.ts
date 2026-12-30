@@ -81,6 +81,8 @@ it("ajoute en projet les dossiers des sessions humaines, sauf temporaires, couve
       NodePath.join("C:", "Users", "l"),
       NodePath.join("C:", "Temp", "y"),
       NodePath.join(D, "Absent"),
+      NodePath.join("C:", "Users", "l", "AppData", "Roaming", "Claude", "scratch-1"),
+      NodePath.join(D, "Codex", "2026-12-21", "question"),
     ],
     projectRoots: [NodePath.join(D, "atlas")],
     alreadyAdded: [NodePath.join(D, "Supprime")],

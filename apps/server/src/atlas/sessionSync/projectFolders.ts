@@ -83,6 +83,9 @@ export function pickProjectFolders(input: {
       return (
         k !== key(input.home) &&
         !inside(k, key(input.tmp)) &&
+        // Jarvis : les discussions sans dossier de Claude Desktop et de Codex ont chacune un dossier daté.
+        !inside(k, key(NodePath.join(input.home, "AppData"))) &&
+        !inside(k, key(NodePath.join(input.home, "Documents", "Codex"))) &&
         !/^tmp/i.test(NodePath.basename(cwd)) &&
         !covered.some((root) => inside(k, root)) &&
         input.exists(cwd)
