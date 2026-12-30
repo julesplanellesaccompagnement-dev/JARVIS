@@ -98,7 +98,6 @@ import { cn } from "~/lib/utils";
 import { observeResize } from "~/lib/observeResize";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import { textDirection } from "~/textDirection";
-import { JarvisFolderPicker } from "../jarvis/folder/JarvisFolderPicker"; // [Jarvis] J3
 
 const isClipboardApiUnavailableError = Schema.is(ClipboardApiUnavailableError);
 const isClipboardWriteError = Schema.is(ClipboardWriteError);
@@ -933,8 +932,7 @@ export const BranchToolbar = memo(function BranchToolbar({
           className={cn(
             "min-h-7 min-w-10 items-center gap-1 sm:min-h-6",
             showGitControls ? "hidden @xl/composer-surface:flex" : "flex",
-            // [Jarvis] J3 : le bouton de dossier se place entre ce groupe et la branche
-            draftId && !isServerThread ? "flex-initial" : "flex-1",
+            "flex-1",
           )}
         >
           {showEnvironmentIndicator && availableEnvironments && (
@@ -972,12 +970,6 @@ export const BranchToolbar = memo(function BranchToolbar({
         </div>
       ) : null}
 
-      {/* [Jarvis] J3 : dans quel dossier part la nouvelle conversation */}
-      {draftId && !isServerThread ? (
-        <div className="flex min-w-0 flex-1 justify-center">
-          <JarvisFolderPicker draftId={draftId} project={activeProject} />
-        </div>
-      ) : null}
       {offersRepositoryChoice ? (
         <WorktreeRepositoriesControl
           project={activeProject}
